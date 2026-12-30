@@ -2,7 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { addDays, type Booking, clash, nights, occupancy, today } from "@/lib/lodging";
-import { DEPOSIT, money, plural, shortDate, type State } from "./demo";
+import { DEPOSIT, EXTRA_3D, INFO, money, plural, shortDate, type State } from "./data";
+import { RoomView } from "./room-view";
 
 const DAYS = 14;
 const LABEL = { pendiente: "Pendiente", confirmada: "Confirmada", cancelada: "Cancelada", bloqueo: "Bloqueada" } as const;
@@ -11,6 +12,7 @@ const weekday = (d: string) => new Intl.DateTimeFormat("es-AR", { weekday: "shor
 export function Panel({ state, setState, reset }: { state: State; setState: (f: (s: State) => State) => void; reset: () => void }) {
   const now = today();
   const [note, setNote] = useState("");
+  const [room, setRoom] = useState(state.units[0].id);
   const name = (id: string) => state.units.find((u) => u.id === id)?.name ?? id;
   const pending = state.bookings.filter((b) => b.status === "pendiente");
   const list = state.bookings.filter((b) => (b.status === "confirmada" || b.status === "bloqueo") && b.to > now).sort((a, b) => a.from.localeCompare(b.from));
@@ -99,6 +101,12 @@ export function Panel({ state, setState, reset }: { state: State; setState: (f: 
           </form>
         </section>
       </div>
+      <section>
+        <h2>Habitaciones en 3D</h2>
+        <p>Equipalas como están de verdad. El huésped las ve así en tu página. Es un extra opcional: {money(EXTRA_3D)} más por habitación.</p>
+        <div className="tabs" role="group" aria-label="Elegir cabaña">{state.units.map((u) => <button type="button" key={u.id} aria-pressed={room === u.id} onClick={() => setRoom(u.id)}>{u.name}</button>)}</div>
+        <RoomView key={room} look={INFO[room].look} name={name(room)} gear={state.gear[room] ?? []} onGear={(g) => setState((s) => ({ ...s, gear: { ...s.gear, [room]: g } }))} />
+      </section>
       <p className="reset"><button type="button" className="quiet" onClick={() => { reset(); setNote("La demostración volvió a empezar."); }}>Empezar la demostración de nuevo</button></p>
     </main>
   );

@@ -1,7 +1,7 @@
 import * as T from "three";
 
 /** Escena nocturna hecha por código: no descarga modelos ni texturas. */
-export type Scene3D = { setProgress(p: number): void; setLit(lit: boolean[]): void; onLabels(cb: (at: { x: number; y: number; show: boolean }[]) => void): void; dispose(): void };
+export type Scene3D = { setProgress(p: number): void; setLit(lit: boolean[]): void; setPaused(on: boolean): void; onLabels(cb: (at: { x: number; y: number; show: boolean }[]) => void): void; dispose(): void };
 
 const WARM = 0xffb573;
 const CABINS = [
@@ -297,7 +297,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean): Scene3D 
   const curves = Object.fromEntries(Object.entries(shots).map(([k, s]) => [k, { eye: new T.CatmullRomCurve3(s.eye, false, "centripetal"), at: new T.CatmullRomCurve3(s.at, false, "centripetal"), fov: s.fov }])) as Record<"wide" | "tall", { eye: T.CatmullRomCurve3; at: T.CatmullRomCurve3; fov: number[] }>;
 
   let goal = 0, p = 0, lit = CABINS.map(() => true), labels: ((at: { x: number; y: number; show: boolean }[]) => void) | null = null;
-  let mx = 0, my = 0, px = 0, py = 0, raf = 0, seen = true, dirty = 4, slow = 0, frames = 0, last = 0, dead = false;
+  let mx = 0, my = 0, px = 0, py = 0, raf = 0, seen = true, paused = false, dirty = 4, slow = 0, frames = 0, last = 0, dead = false;
   const born = performance.now();
   const size = () => { const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; dirty = 4; };
   const ro = new ResizeObserver(size); ro.observe(canvas);
@@ -309,7 +309,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean): Scene3D 
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
 
   function frame(now: number) {
-    raf = 0; if (dead || !seen || document.hidden) return;
+    raf = 0; if (dead || paused || !seen || document.hidden) { last = 0; return; }
     const dt = Math.min(0.1, last ? (now - last) / 1000 : 0.016), gap = last ? now - last : 16, t = (now - born) / 1000; last = now;
     // En equipos lentos baja la definición; si ni así alcanza, dibuja sólo cuando algo cambia.
     if (++frames > 8 && gap < 1500) { slow += ((gap > 30 ? 1 : -0.6) - slow) * 0.05; if (slow > 0.6 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slow = 0; frames = 0; size(); } }
@@ -343,6 +343,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean): Scene3D 
   return {
     setProgress(v) { goal = Math.min(1, Math.max(0, v)); dirty = Math.max(dirty, 2); wake(); },
     setLit(v) { lit = v; dirty = 40; wake(); },
+    setPaused(on) { paused = on; if (!on) { dirty = 4; wake(); } },
     onLabels(cb) { labels = cb; dirty = 2; wake(); },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); window.removeEventListener("pointermove", move); document.removeEventListener("visibilitychange", vis);

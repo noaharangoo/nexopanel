@@ -1,47 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { addDays, type Booking, clash, nights, searchError, today, type Unit } from "@/lib/lodging";
+import { KEY, load, money, plural, seed, type State } from "./data";
 import { Film, type FilmLabel } from "./film";
 import { Panel } from "./panel";
-
-export type State = { units: Unit[]; bookings: Booking[]; next: number };
-export const KEY = "demo-cabanas-v1";
-export const DEPOSIT = 0.3;
-export const money = (n: number) => `$\u00a0${Math.round(n).toLocaleString("es-AR")}`;
-export const shortDate = (d: string) => new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function seed(): State {
-  const t = today();
-  const b = (id: number, unit: string, a: number, z: number, guest: string, people: number, total: number, status: Booking["status"]): Booking =>
-    ({ id, unit, from: addDays(t, a), to: addDays(t, z), guest, phone: "", people, total, status });
-  return {
-    next: 6,
-    units: [
-      { id: "algarrobo", name: "Algarrobo", sleeps: 2, price: 78000, detail: "Un ambiente con hogar a leña y deck propio." },
-      { id: "molle", name: "Molle", sleeps: 4, price: 105000, detail: "Dos dormitorios, cocina completa y asador." },
-      { id: "tala", name: "Tala", sleeps: 4, price: 112000, detail: "Dos dormitorios y galería mirando al arroyo." },
-      { id: "quebracho", name: "Quebracho", sleeps: 6, price: 148000, detail: "Tres dormitorios, dos baños y quincho cerrado." },
-    ],
-    bookings: [
-      b(1, "quebracho", 6, 11, "Familia Ledesma", 5, 740000, "confirmada"),
-      b(2, "molle", 1, 5, "Carla Ibáñez", 3, 420000, "confirmada"),
-      b(3, "tala", 7, 10, "Martín Roldán", 4, 336000, "pendiente"),
-      b(4, "algarrobo", 0, 3, "Sofía Peralta", 2, 234000, "confirmada"),
-      b(5, "algarrobo", 12, 14, "Arreglo del techo", 0, 0, "bloqueo"),
-    ],
-  };
-}
-
-function load(): State {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "") as State;
-    if (Array.isArray(s.units) && Array.isArray(s.bookings) && s.next) return s;
-  } catch { /* sin datos previos o almacenamiento bloqueado */ }
-  return seed();
-}
+import { Sheet } from "./sheet";
 
 export default function CabinDemo({ dedicated }: { dedicated: string }) {
   const [state, setState] = useState(load);
@@ -52,7 +17,7 @@ export default function CabinDemo({ dedicated }: { dedicated: string }) {
   return (
     <>
       <div className="ribbon">
-        <p><strong>Demostración{dedicated && ` preparada para ${dedicated}`}.</strong> El negocio, los precios y las reservas son inventados. No es una página oficial.</p>
+        <p><strong>Demostración{dedicated && ` preparada para ${dedicated}`}.</strong> El negocio, los precios, las opiniones y las reservas son inventados. No es una página oficial.</p>
         <div role="group" aria-label="Cambiar de vista">
           <button type="button" aria-pressed={view === "huesped"} onClick={() => go("huesped")}>Lo que ve el huésped</button>
           <button type="button" aria-pressed={view === "dueno"} onClick={() => go("dueno")}>Panel del dueño{pending > 0 && <span> ({pending})</span>}</button>
@@ -65,52 +30,43 @@ export default function CabinDemo({ dedicated }: { dedicated: string }) {
   );
 }
 
-type Props = { state: State; setState: (f: (s: State) => State) => void };
+type Props = { state: State; setState: (f: (s: State) => State) => void; openPanel: () => void };
 
-function Site({ state, setState, openPanel }: Props & { openPanel: () => void }) {
+function Site({ state, setState, openPanel }: Props) {
   const now = today();
   const [from, setFrom] = useState(addDays(now, 7));
   const [to, setTo] = useState(addDays(now, 10));
   const [people, setPeople] = useState(2);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [sent, setSent] = useState<Booking | null>(null);
+  const [open, setOpen] = useState<{ id: string; book: boolean } | null>(null);
   const error = searchError(from, to, now);
   const count = error ? 0 : nights(from, to);
-  const isFree = (u: Unit) => !error && u.sleeps >= people && !clash(state.bookings, u.id, from, to);
+  const why = (u: Unit) => error ?? (u.sleeps < people ? `Entran hasta ${u.sleeps} personas.` : clash(state.bookings, u.id, from, to) ? "Ocupada en esas fechas." : null);
+  const isFree = (u: Unit) => !why(u);
   const free = state.units.filter(isFree);
-  const unit = free.find((u) => u.id === chosen);
+  const unit = state.units.find((u) => u.id === open?.id);
   const labels: FilmLabel[] = state.units.map((u) => ({ id: u.id, name: u.name, free: isFree(u), note: isFree(u) ? "Libre" : error ? "Sin fechas" : u.sleeps < people ? `Hasta ${u.sleeps}` : "Ocupada" }));
-  const change = (f: () => void) => { f(); setSent(null); };
+  const dates = (
+    <>
+      <label>Llegada<input type="date" required min={now} value={from} onChange={(e) => {
+        const v = e.target.value; setFrom(v); if (v && nights(v, to) < 1) setTo(addDays(v, 1));
+      }} /></label>
+      <label>Salida<input type="date" required min={from ? addDays(from, 1) : now} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label>Personas<select value={people} onChange={(e) => setPeople(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</select></label>
+    </>
+  );
 
-  function pick(id: string) {
-    setChosen(id); setSent(null);
-    requestAnimationFrame(() => document.getElementById("pedido")?.scrollIntoView({ block: "center" }));
-  }
-  function request(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!unit) return;
-    const data = new FormData(e.currentTarget);
-    const booking: Booking = {
-      id: state.next, unit: unit.id, from, to, people, total: unit.price * count, status: "pendiente",
-      guest: String(data.get("nombre")).trim(), phone: String(data.get("telefono")).trim(),
-    };
+  function request(u: Unit, guest: string, phone: string) {
+    const booking: Booking = { id: state.next, unit: u.id, from, to, people, total: u.price * count, status: "pendiente", guest, phone };
     setState((s) => ({ ...s, next: s.next + 1, bookings: [...s.bookings, booking] }));
-    setSent(booking); setChosen(null);
+    return booking;
   }
 
   return (
     <main>
-      <Film lit={state.units.map(isFree)} labels={labels} onPick={pick}>
+      <Film lit={state.units.map(isFree)} labels={labels} paused={!!open} onPick={(id) => setOpen({ id, book: false })}>
         <h2>Las que tienen luz están libres.</h2>
         <div>
-          <form className="search" onSubmit={(e) => { e.preventDefault(); document.getElementById("cabanas")?.scrollIntoView(); }}>
-            <label>Llegada<input type="date" required min={now} value={from} onChange={(e) => change(() => {
-              const v = e.target.value; setFrom(v); if (v && nights(v, to) < 1) setTo(addDays(v, 1));
-            })} /></label>
-            <label>Salida<input type="date" required min={from ? addDays(from, 1) : now} value={to} onChange={(e) => change(() => setTo(e.target.value))} /></label>
-            <label>Personas<select value={people} onChange={(e) => change(() => setPeople(Number(e.target.value)))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <button type="submit">Ver cabañas</button>
-          </form>
+          <form className="search" onSubmit={(e) => { e.preventDefault(); document.getElementById("cabanas")?.scrollIntoView(); }}>{dates}<button type="submit">Ver cabañas</button></form>
           <p className="result" role="status">{error ?? (free.length ? `${plural(free.length, "cabaña libre", "cabañas libres")} por ${plural(count, "noche")}.` : "No queda ninguna libre para esas fechas. Probá con otras.")}</p>
         </div>
       </Film>
@@ -119,14 +75,15 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
         <h2>Elegí la tuya.</h2>
         <ul>
           {state.units.map((u) => {
-            const ok = isFree(u);
+            const no = why(u);
             return (
-              <li key={u.id} data-off={!ok || undefined}>
-                <figure><Image unoptimized src={`/demo/${u.id}.webp`} alt="" width={1200} height={900} /></figure>
+              <li key={u.id} data-off={!!no || undefined}>
+                <button type="button" className="photo" aria-label={`Ver fotos de ${u.name}`} onClick={() => setOpen({ id: u.id, book: false })}><Image unoptimized src={`/demo/${u.id}.webp`} alt="" width={1200} height={900} /></button>
                 <h3>{u.name}</h3>
                 <p>{u.detail} Hasta {u.sleeps} personas.</p>
-                <p className="price"><strong>{money(u.price)}</strong> por noche{ok && <span>{money(u.price * count)} en total</span>}</p>
-                {ok ? <button type="button" onClick={() => pick(u.id)}>Pedir {u.name}</button> : <p className="off">{error ? "Elegí fechas válidas" : u.sleeps < people ? "Es chica para tu grupo" : "Ocupada en esas fechas"}</p>}
+                <p className="price"><strong>{money(u.price)}</strong> por noche{!no && <span>{money(u.price * count)} en total</span>}</p>
+                {no && <p className="off">{no}</p>}
+                <p className="actions"><button type="button" onClick={() => setOpen({ id: u.id, book: false })}>Ver {u.name}</button>{!no && <button type="button" className="ghost" onClick={() => setOpen({ id: u.id, book: true })}>Reservar {u.name}</button>}</p>
               </li>
             );
           })}
@@ -134,39 +91,19 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
         <p className="credit">Fotos de ejemplo, de Unsplash. En tu página van las de tus cabañas.</p>
       </section>
 
-      <section className="ask" id="pedido">
-        <div className="wrap">
-          {sent ? (
-            <div role="status">
-              <h2>Recibimos tu pedido</h2>
-              <p>{state.units.find((u) => u.id === sent.unit)?.name}, del {shortDate(sent.from)} al {shortDate(sent.to)}, {plural(sent.people, "persona")}. Total {money(sent.total)}. La reserva queda firme cuando el dueño confirma la seña de {money(sent.total * DEPOSIT)}.</p>
-              <p>En la demostración no se manda ningún mensaje. El pedido ya apareció en el panel del dueño.</p>
-              <button type="button" onClick={openPanel}>Verlo como dueño</button>
-            </div>
-          ) : unit ? (
-            <form onSubmit={request}>
-              <h2>Pedir {unit.name}</h2>
-              <p>Del {shortDate(from)} al {shortDate(to)}, {plural(count, "noche")}, {plural(people, "persona")}. Total {money(unit.price * count)}, con una seña de {money(unit.price * count * DEPOSIT)}.</p>
-              <div className="fields">
-                <label>Tu nombre<input name="nombre" required maxLength={60} pattern=".*\S.*" autoComplete="off" placeholder="Ej.: Ana Gómez" /></label>
-                <label>Tu WhatsApp<input name="telefono" type="tel" required maxLength={25} pattern="[0-9+ \-]{8,25}" title="Sólo números, espacios o guiones" autoComplete="off" placeholder="Podés inventarlo" /></label>
-                <button type="submit">Pedir la reserva</button>
-              </div>
-              <p className="hint">Lo que escribas queda sólo en este navegador.</p>
-            </form>
-          ) : (
-            <div><h2>Reservás directo, sin comisión.</h2><p>Elegís la cabaña, dejás tu nombre y tu WhatsApp, y el dueño te confirma. Probalo con una de las que están libres.</p></div>
-          )}
-        </div>
-      </section>
-<footer>
+      <footer>
         <div className="wrap">
           <h2>Así puede verse la tuya.</h2>
-          <p>Con tus fotos, tus precios, tu ubicación y tu WhatsApp. Cada pedido te llega a un panel como este.</p>
+          <p>Con tus fotos, tus precios, tus opiniones y tu WhatsApp. Cada pedido te llega a un panel como este.</p>
           <button type="button" onClick={openPanel}>Abrir el panel del dueño</button>
         </div>
       </footer>
+
+      {unit && open && (
+        <Sheet key={unit.id} unit={unit} book={open.book} dates={dates} stay={{ from, to, count, people, problem: why(unit) }}
+          gear={state.gear[unit.id] ?? []} onGear={(g) => setState((s) => ({ ...s, gear: { ...s.gear, [unit.id]: g } }))}
+          onRequest={(guest, phone) => request(unit, guest, phone)} onClose={() => setOpen(null)} openPanel={openPanel} />
+      )}
     </main>
   );
 }
-
