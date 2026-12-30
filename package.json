@@ -17,6 +17,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@fontsource-variable/funnel-display": "^6.0.1",
     "@fontsource-variable/funnel-sans": "^6.0.1",
+    "@fontsource-variable/hepta-slab": "^6.0.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "clsx": "^2.1.1",
