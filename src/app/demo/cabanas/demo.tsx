@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { type FormEvent, useEffect, useState } from "react";
 import { addDays, type Booking, clash, nights, searchError, today, type Unit } from "@/lib/lodging";
+import { Film, type FilmLabel } from "./film";
 import { Panel } from "./panel";
 
 export type State = { units: Unit[]; bookings: Booking[]; next: number };
@@ -41,20 +43,6 @@ function load(): State {
   return seed();
 }
 
-const Cabin = ({ lit }: { lit: boolean }) => (
-  <svg viewBox="0 0 140 104" aria-hidden="true" className={lit ? "lit" : "dark"}>
-    <path className="smoke" d="M104 16c-6-5 5-7 0-14" />
-    <path className="wood-2" d="M98 18h11v24H98z" />
-    <path className="wood" d="M18 50h104v52H18z" />
-    <path className="log" d="M18 63h104M18 76h104M18 89h104" />
-    <path className="roof" d="M70 8 4 54h16l50-34 50 34h16z" />
-    <path className="wood" d="M70 21 22 53h96z" />
-    <path className="glass" d="M29 62h24v22H29zM87 62h24v22H87zM64 34h12v11H64z" />
-    <path className="frame" d="M41 62v22M29 73h24M99 62v22M87 73h24" />
-    <path className="door" d="M61 64h18v38H61z" />
-  </svg>
-);
-
 export default function CabinDemo({ dedicated }: { dedicated: string }) {
   const [state, setState] = useState(load);
   const [view, setView] = useState<"huesped" | "dueno">("huesped");
@@ -91,6 +79,7 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
   const isFree = (u: Unit) => !error && u.sleeps >= people && !clash(state.bookings, u.id, from, to);
   const free = state.units.filter(isFree);
   const unit = free.find((u) => u.id === chosen);
+  const labels: FilmLabel[] = state.units.map((u) => ({ id: u.id, name: u.name, free: isFree(u), note: isFree(u) ? "Libre" : error ? "Sin fechas" : u.sleeps < people ? `Hasta ${u.sleeps}` : "Ocupada" }));
   const change = (f: () => void) => { f(); setSent(null); };
 
   function pick(id: string) {
@@ -111,39 +100,29 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
 
   return (
     <main>
-      <section className="hero">
-        <svg className="hills" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
-          <path className="h1" d="M0 190 150 96l120 66 190-132 170 128 150-84 210 118 170-104 280 132v210H0z" />
-          <path className="h2" d="M0 262 220 172l210 84 240-118 230 122 220-88 320 110v138H0z" />
-          <path className="h3" d="M0 330q240-62 480-26t480-10 480 22v104H0z" />
-        </svg>
-        <div className="wrap">
-          <h1>Cabañas del Arroyo</h1>
-          <p className="lead">Cuatro cabañas al pie de las sierras. Las que tienen la luz prendida están libres en tus fechas.</p>
+      <Film lit={state.units.map(isFree)} labels={labels} onPick={pick}>
+        <h2>Las que tienen luz están libres.</h2>
+        <div>
           <form className="search" onSubmit={(e) => { e.preventDefault(); document.getElementById("cabanas")?.scrollIntoView(); }}>
             <label>Llegada<input type="date" required min={now} value={from} onChange={(e) => change(() => {
               const v = e.target.value; setFrom(v); if (v && nights(v, to) < 1) setTo(addDays(v, 1));
             })} /></label>
             <label>Salida<input type="date" required min={from ? addDays(from, 1) : now} value={to} onChange={(e) => change(() => setTo(e.target.value))} /></label>
             <label>Personas<select value={people} onChange={(e) => change(() => setPeople(Number(e.target.value)))}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <button type="submit">Ver cabañas libres</button>
+            <button type="submit">Ver cabañas</button>
           </form>
           <p className="result" role="status">{error ?? (free.length ? `${plural(free.length, "cabaña libre", "cabañas libres")} por ${plural(count, "noche")}.` : "No queda ninguna libre para esas fechas. Probá con otras.")}</p>
         </div>
-        <ul className="village">
-          {state.units.map((u) => (
-            <li key={u.id} style={{ flexGrow: 3 + u.sleeps / 2 }}><Cabin lit={isFree(u)} /><span>{u.name}<small>{isFree(u) ? "Libre" : error ? "Sin fechas" : u.sleeps < people ? `Hasta ${u.sleeps}` : "Ocupada"}</small></span></li>
-          ))}
-        </ul>
-      </section>
+      </Film>
 
       <section className="wrap units" id="cabanas">
-        <h2>Elegí tu cabaña</h2>
+        <h2>Elegí la tuya.</h2>
         <ul>
           {state.units.map((u) => {
             const ok = isFree(u);
             return (
               <li key={u.id} data-off={!ok || undefined}>
+                <figure><Image unoptimized src={`/demo/${u.id}.webp`} alt="" width={1200} height={900} /></figure>
                 <h3>{u.name}</h3>
                 <p>{u.detail} Hasta {u.sleeps} personas.</p>
                 <p className="price"><strong>{money(u.price)}</strong> por noche{ok && <span>{money(u.price * count)} en total</span>}</p>
@@ -152,6 +131,7 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
             );
           })}
         </ul>
+        <p className="credit">Fotos de ejemplo, de Unsplash. En tu página van las de tus cabañas.</p>
       </section>
 
       <section className="ask" id="pedido">
@@ -175,11 +155,17 @@ function Site({ state, setState, openPanel }: Props & { openPanel: () => void })
               <p className="hint">Lo que escribas queda sólo en este navegador.</p>
             </form>
           ) : (
-            <div><h2>Reservás sin comisión de por medio</h2><p>Elegís la cabaña, dejás tu nombre y tu WhatsApp, y el dueño te confirma. Probalo con una de las que están libres.</p></div>
+            <div><h2>Reservás directo, sin comisión.</h2><p>Elegís la cabaña, dejás tu nombre y tu WhatsApp, y el dueño te confirma. Probalo con una de las que están libres.</p></div>
           )}
         </div>
       </section>
-      <footer><div className="wrap">En tu página van tus fotos, tus precios, tu ubicación y tu WhatsApp.</div></footer>
+<footer>
+        <div className="wrap">
+          <h2>Así puede verse la tuya.</h2>
+          <p>Con tus fotos, tus precios, tu ubicación y tu WhatsApp. Cada pedido te llega a un panel como este.</p>
+          <button type="button" onClick={openPanel}>Abrir el panel del dueño</button>
+        </div>
+      </footer>
     </main>
   );
 }

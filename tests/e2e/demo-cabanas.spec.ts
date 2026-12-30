@@ -44,3 +44,26 @@ for (const [name, options] of Object.entries({
     expect(errors).toEqual([]);
   });
 }
+
+test("demo de cabañas: elegir desde la escena 3D y apagar las ocupadas", async ({ browser }) => {
+  const { page, errors } = await visitor(browser, { viewport: { width: 1000, height: 640 }, reducedMotion: "reduce" });
+  await page.goto("/demo/cabanas");
+  await expect(page.locator(".stage[data-ready]")).toBeVisible();
+  await page.locator(".book").evaluate((e) => e.scrollIntoView());
+  await expect(page.getByRole("button", { name: "Quebracho Ocupada" })).toBeDisabled();
+  await page.getByLabel("Personas").selectOption("4");
+  await expect(page.getByRole("button", { name: "Algarrobo Hasta 2" })).toBeDisabled();
+  await page.getByRole("button", { name: "Molle Libre" }).click();
+  await expect(page.getByRole("heading", { name: "Pedir Molle" })).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
+test("demo de cabañas sin WebGL: queda la imagen fija y se puede reservar", async ({ browser }) => {
+  const { page } = await visitor(browser, { viewport: { width: 360, height: 740 } });
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await page.goto("/demo/cabanas");
+  await expect(page.getByRole("heading", { name: "Cabañas del Arroyo" })).toBeVisible();
+  await page.getByRole("button", { name: "Pedir Tala" }).click();
+  await expect(page.getByRole("heading", { name: "Pedir Tala" })).toBeInViewport();
+  await expect(page.locator(".stage[data-ready]")).toHaveCount(0);
+});
