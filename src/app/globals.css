@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-chrome: #06080e;
+  --color-ink: #0a0c13;
+  --color-panel: #0e111a;
+  --color-raised: #151926;
+  --color-hover: #1b2030;
+  --color-line: rgb(160 174 220 / 0.1);
+  --color-line-2: rgb(160 174 220 / 0.19);
+
+  --color-fg: #eceef6;
+  --color-fg-2: #a6adc4;
+  --color-fg-3: #7f87a1;
+
+  --color-violet: #8467f5;
+  --color-violet-strong: #6a47f0;
+  --color-violet-hover: #7857f6;
+  --color-violet-fg: #bcadff;
+  --color-violet-soft: rgb(132 103 245 / 0.14);
+
+  --color-ok: #4cc79a;
+  --color-warn: #e2b04a;
+  --color-bad: #f07873;
+  --color-info: #6fb0f5;
+  --color-profit: #1fa37c;
+
+  --font-sans: var(--font-funnel-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-funnel-display), var(--font-funnel-sans), ui-sans-serif, sans-serif;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8438rem;
+  --text-sm--line-height: 1.3rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+
+  --shadow-pop: 0 0 0 1px rgb(160 174 220 / 0.13), 0 18px 48px -12px rgb(0 0 0 / 0.75);
+
+  --animate-pop: pop 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-fade: fade 160ms ease-out;
+  --animate-sheet: sheet 240ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  --animate-drawer: drawer 220ms cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sheet { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes drawer { from { transform: translateX(-24px); opacity: 0; } }
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { color-scheme: dark; background: var(--color-ink); -webkit-text-size-adjust: 100%; scrollbar-color: #2a3046 transparent; }
+  body { background: var(--color-ink); color: var(--color-fg); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label:has(input[type="checkbox"]) { cursor: pointer; }
+  ::selection { background: rgb(132 103 245 / 0.4); }
+  :focus-visible { outline: 2px solid var(--color-violet); outline-offset: 2px; }
+  input[type="number"]::-webkit-inner-spin-button { appearance: none; }
+  /* 16px en pantallas táctiles evita el zoom automático de iOS al escribir. */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+}
+
+@layer components {
+  .field-control {
+    @apply h-9 w-full rounded-lg border border-line-2 bg-ink px-3 text-sm text-fg transition-colors placeholder:text-fg-3/80 hover:border-fg-3/50 focus:border-violet focus:outline-none focus:ring-3 focus:ring-violet/20 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-bad/70 aria-invalid:focus:ring-bad/15;
+  }
+  .surface { @apply rounded-xl border border-line bg-panel; }
+  .menu-item { @apply flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-fg-2 outline-none select-none data-[highlighted]:bg-hover data-[highlighted]:text-fg data-[selected=true]:bg-hover data-[selected=true]:text-fg; }
+  /* Radix usa data-disabled="" y cmdk data-disabled="true" | "false". */
+  .menu-item:is([data-disabled=""], [data-disabled="true"]) { @apply pointer-events-none opacity-45; }
+  .range { @apply h-6 w-full cursor-pointer appearance-none bg-transparent; }
+  .range::-webkit-slider-runnable-track { @apply h-1.5 rounded-full bg-hover; }
+  .range::-moz-range-track { @apply h-1.5 rounded-full bg-hover; }
+  .range::-webkit-slider-thumb { @apply -mt-[7px] size-5 appearance-none rounded-full border-4 border-raised bg-violet shadow-[0_0_0_1.5px_var(--color-violet)]; }
+  .range::-moz-range-thumb { @apply size-3 rounded-full border-4 border-raised bg-violet shadow-[0_0_0_1.5px_var(--color-violet)]; }
+}
+
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
